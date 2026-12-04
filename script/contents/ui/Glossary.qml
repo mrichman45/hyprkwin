@@ -217,7 +217,7 @@ PlasmaCore.Dialog {
 
                                         Flow {
                                             id: keysRow
-                                            width: Math.min(implicitWidth, col.width * 0.55)
+                                            width: implicitWidth
                                             spacing: 4
 
                                             Repeater {
