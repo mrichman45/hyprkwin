@@ -418,10 +418,14 @@ function createCore(kwin, creators, cfg) {
         let before = null;
         w.interactiveMoveResizeStarted.connect(function () {
             before = st(w).space ? toRect(w.frameGeometry) : null;
+            if (w.move)
+                snapStart(w);
         });
         w.interactiveMoveResizeFinished.connect(function () {
             const b = before;
             before = null;
+            if (snapEnd(w))
+                return;
             onDragEnd(w, b);
         });
 
@@ -444,6 +448,69 @@ function createCore(kwin, creators, cfg) {
             if (next)
                 focusWindow(next, false);
         }
+    }
+
+    // ------------------------------------------------------------------
+    // Game mode snap zones: while a window is dragged on a desktop with tiling off, a strip of
+    // zones appears at the top of its screen. Drop the window on a zone to place it there.
+    // Only Game mode does this; tiled desktops keep their own layouts.
+    // ------------------------------------------------------------------
+    const snapTileW = 150, snapTileH = 84, snapGap = 12;
+    let snapping = null;   // { win, tiles } while a drag shows the strip
+
+    function snapZonesFor(a) {
+        const x = a.x, y = a.y, w = a.w, h = a.h;
+        return [
+            { name: "Left half", r: rect(x, y, w / 2, h) },
+            { name: "Right half", r: rect(x + w / 2, y, w / 2, h) },
+            { name: "Top left", r: rect(x, y, w / 2, h / 2) },
+            { name: "Top right", r: rect(x + w / 2, y, w / 2, h / 2) },
+            { name: "Bottom left", r: rect(x, y + h / 2, w / 2, h / 2) },
+            { name: "Bottom right", r: rect(x + w / 2, y + h / 2, w / 2, h / 2) },
+            { name: "Maximize", r: rect(x, y, w, h) }
+        ];
+    }
+
+    // The strip's tiles: each has the screen rectangle it is drawn in (r) and the zone it stands for (zone)
+    function snapStripFor(a) {
+        const zones = snapZonesFor(a);
+        const total = zones.length * snapTileW + (zones.length - 1) * snapGap;
+        const x0 = a.x + (a.w - total) / 2, y0 = a.y + 16;
+        return zones.map(function (z, i) {
+            return { name: z.name, r: rect(x0 + i * (snapTileW + snapGap), y0, snapTileW, snapTileH), zone: z.r };
+        });
+    }
+
+    function snapStart(w) {
+        if (!alive(w) || !w.normalWindow || w.fullScreen)
+            return;
+        const desk = (w.desktops && w.desktops[0]) || kwin.ws.currentDesktop;
+        if (desktopTiled(desk))
+            return;   // tiled desktop: normal tiling applies, no strip
+        const g = toRect(w.frameGeometry);
+        const out = kwin.screenAt({ x: g.x + g.w / 2, y: g.y + g.h / 2 });
+        const a = toRect(kwin.area(kwin.MaximizeArea, out, desk));
+        snapping = { win: w, tiles: snapStripFor(a) };
+        kwin.snapStrip(true, snapping.tiles.map(function (t) { return { name: t.name, r: t.r }; }));
+    }
+
+    // Returns true when a zone took the window, so the normal drag handling is skipped.
+    function snapEnd(w) {
+        if (!snapping || snapping.win !== w)
+            return false;
+        const tiles = snapping.tiles;
+        snapping = null;
+        kwin.snapStrip(false, []);
+        if (!alive(w))
+            return false;
+        const p = kwin.ws.cursorPos;
+        const hit = tiles.find(function (t) {
+            return p.x >= t.r.x && p.x < t.r.x + t.r.w && p.y >= t.r.y && p.y < t.r.y + t.r.h;
+        });
+        if (!hit)
+            return false;
+        setGeom(w, hit.zone.x, hit.zone.y, hit.zone.w, hit.zone.h);
+        return true;
     }
 
     // Mouse: move = drop under the cursor, resize = move split lines

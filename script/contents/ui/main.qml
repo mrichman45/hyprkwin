@@ -125,6 +125,14 @@ Item {
         raise: function (w) { try { Workspace.raiseWindow(w); } catch (e) { Workspace.activeWindow = w; } },
         toggleMaximize: function (w) { Workspace.activeWindow = w; Workspace.slotWindowMaximize(); },
         osd: function (text, detail) { root.showOsd(text, detail); },
+        snapStrip: function (show, tiles) {
+            if (!root.snapPopup)
+                return;
+            if (show)
+                root.snapPopup.show(tiles);
+            else
+                root.snapPopup.hide();
+        },
         log: function (m) { console.warn(m); }
     })
 
@@ -443,8 +451,14 @@ Item {
         source: "Osd.qml"
         onStatusChanged: if (status === Loader.Error) console.warn("hyprkwin: on-screen message failed to load")
     }
+    Loader {
+        id: snapLoader
+        source: "SnapStrip.qml"
+        onStatusChanged: if (status === Loader.Error) console.warn("hyprkwin: snap zones failed to load")
+    }
     readonly property var glossary: glossaryLoader.item
     readonly property var osdPopup: osdLoader.item
+    readonly property var snapPopup: snapLoader.item
 
     function showOsd(text, detail) {
         if (!osdPopup) {
