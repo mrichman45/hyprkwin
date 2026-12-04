@@ -1,7 +1,10 @@
 /*
- * Game mode snap zones: a strip of zone tiles at the top of the screen while a window is dragged
- * on a desktop with tiling off. It never takes focus, and the script decides the zone from where
- * the cursor is when the drag ends, so nothing here needs pointer events.
+ * Game mode snap strip. Two uses, both at the top of the screen:
+ *  - drop zones: shown while a window is dragged to the top edge; the script decides the zone from
+ *    where the cursor is when the drag ends, so nothing here needs pointer events.
+ *  - Snap Assist: after a window takes a half or quarter, the free space offers the other windows.
+ *    Clicking one emits picked(index); the script moves that window into the free space.
+ * It never takes focus.
  */
 import QtQuick
 import org.kde.plasma.core as PlasmaCore
@@ -12,7 +15,10 @@ PlasmaCore.Dialog {
     property var tiles: []      // [{ name, r }], screen rectangles from the script
     property real originX: 0    // left edge of the strip's bounding box, in screen coordinates
     property real originY: 0
+    property bool assist: false // true when the tiles are Snap Assist choices and can be clicked
     readonly property real pad: 16
+
+    signal picked(int index)
 
     // Placed by bindings, the same way Osd.qml places itself, so the dialog keeps its position
     // when it is shown. Assigning x and y once in show() was overridden and the strip drifted.
@@ -27,11 +33,23 @@ PlasmaCore.Dialog {
     visible: false
     title: "HyprKWin snap zones"
 
-    function show(list) {
+    // Snap Assist stays up for a few seconds, then goes away if nothing is clicked.
+    Timer {
+        id: assistTimer
+        interval: 10000
+        onTriggered: strip.hide()
+    }
+
+    function show(list, asAssist) {
         if (!list || list.length === 0) {
             visible = false;
             return;
         }
+        assist = asAssist === true;
+        if (assist)
+            assistTimer.restart();
+        else
+            assistTimer.stop();
         tiles = list;
         let minX = list[0].r.x, minY = list[0].r.y, maxX = 0, maxY = 0;
         for (const t of list) {
@@ -61,6 +79,8 @@ PlasmaCore.Dialog {
     onYChanged: if (visible) logPlacement("moved y")
 
     function hide() {
+        assistTimer.stop();
+        assist = false;
         visible = false;
     }
 
@@ -75,12 +95,13 @@ PlasmaCore.Dialog {
             model: strip.tiles
             delegate: Rectangle {
                 required property var modelData
+                required property int index
                 x: modelData.r.x - strip.originX + strip.pad
                 y: modelData.r.y - strip.originY + strip.pad
                 width: modelData.r.w
                 height: modelData.r.h
                 radius: 8
-                color: "#ff313244"
+                color: strip.assist && clicks.containsMouse ? "#ff45475a" : "#ff313244"
                 border.width: 1
                 border.color: "#ff585b70"
 
@@ -92,6 +113,20 @@ PlasmaCore.Dialog {
                     text: modelData.name
                     color: "#ffcdd6f4"
                     font.pixelSize: 13
+                    elide: Text.ElideRight
+                    maximumLineCount: 3
+                }
+
+                MouseArea {
+                    id: clicks
+                    anchors.fill: parent
+                    enabled: strip.assist
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        strip.picked(index);
+                        strip.hide();
+                    }
                 }
             }
         }

@@ -129,7 +129,15 @@ Item {
             if (!root.snapPopup)
                 return;
             if (show)
-                root.snapPopup.show(tiles);
+                root.snapPopup.show(tiles, false);
+            else
+                root.snapPopup.hide();
+        },
+        snapAssist: function (show, tiles) {
+            if (!root.snapPopup)
+                return;
+            if (show)
+                root.snapPopup.show(tiles, true);
             else
                 root.snapPopup.hide();
         },
@@ -459,6 +467,12 @@ Item {
     readonly property var glossary: glossaryLoader.item
     readonly property var osdPopup: osdLoader.item
     readonly property var snapPopup: snapLoader.item
+
+    // A click on a Snap Assist tile goes back to the script, which moves that window.
+    Connections {
+        target: root.snapPopup
+        function onPicked(i) { if (root.core) root.core.snapPicked(i); }
+    }
 
     function showOsd(text, detail) {
         if (!osdPopup) {

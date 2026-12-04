@@ -484,6 +484,7 @@ function createCore(kwin, creators, cfg) {
     }
 
     function snapStart(w) {
+        hideAssist();
         if (!alive(w) || !w.normalWindow || w.fullScreen)
             return;
         const desk = (w.desktops && w.desktops[0]) || kwin.ws.currentDesktop;
@@ -520,6 +521,7 @@ function createCore(kwin, creators, cfg) {
         if (!snapping || snapping.win !== w)
             return false;
         const tiles = snapping.tiles;
+        const area = snapping.area;
         const wasShown = snapping.shown;
         snapping = null;
         if (wasShown)
@@ -533,7 +535,73 @@ function createCore(kwin, creators, cfg) {
         if (!hit)
             return false;
         setGeom(w, hit.zone.x, hit.zone.y, hit.zone.w, hit.zone.h);
+        showAssist(w, hit.zone, area);
         return true;
+    }
+
+    // ------------------------------------------------------------------
+    // Snap Assist: after a window takes a zone, the free space beside it offers the other windows.
+    // Clicking one moves it into that space.
+    // ------------------------------------------------------------------
+    const assistMax = 6;
+    let assist = null;   // { free, wins } while the Snap Assist strip is up
+
+    // The part of the work area that the zone left free: the other side, at full height.
+    // Null when the zone took the whole area, or when what is left is too narrow to use.
+    function snapFreeRect(a, z) {
+        const leftSide = z.x - a.x < 1;
+        const r = leftSide ? rect(a.x + z.w, a.y, a.w - z.w, a.h) : rect(a.x, a.y, z.x - a.x, a.h);
+        return r.w >= snapTileW ? r : null;
+    }
+
+    // Other normal windows on this screen and desktop, most recently focused first.
+    function snapCandidates(w, out, desk) {
+        const all = history.slice().reverse().concat(Object.keys(states).map(function (k) { return states[k].win; }));
+        const wins = [];
+        for (const x of all) {
+            if (wins.indexOf(x) !== -1 || !alive(x) || x === w)
+                continue;
+            wins.push(x);
+        }
+        return wins.filter(function (x) {
+            return x.normalWindow && !x.minimized && !x.fullScreen && x.output === out
+                && x.desktops && x.desktops.indexOf(desk) !== -1;
+        }).slice(0, assistMax);
+    }
+
+    function showAssist(w, zone, a) {
+        hideAssist();
+        const free = snapFreeRect(a, zone);
+        if (!free)
+            return;
+        const desk = (w.desktops && w.desktops[0]) || kwin.ws.currentDesktop;
+        const wins = snapCandidates(w, w.output, desk);
+        if (wins.length === 0)
+            return;
+        const gap = snapGap, n = wins.length;
+        const tileW = Math.min(snapTileW, (free.w - gap * (n + 1)) / n);
+        const y = free.y + Math.max(0, (free.h - snapTileH) / 2);
+        const tiles = wins.map(function (x, i) {
+            return { name: x.caption, r: rect(free.x + gap + i * (tileW + gap), y, tileW, snapTileH) };
+        });
+        assist = { free: free, wins: wins };
+        kwin.snapAssist(true, tiles);
+    }
+
+    function hideAssist() {
+        if (!assist)
+            return;
+        assist = null;
+        kwin.snapAssist(false, []);
+    }
+
+    // Called by the strip when a Snap Assist tile is clicked.
+    function snapPicked(i) {
+        const cur = assist;
+        hideAssist();
+        if (!cur || !cur.wins[i] || !alive(cur.wins[i]))
+            return;
+        setGeom(cur.wins[i], cur.free.x, cur.free.y, cur.free.w, cur.free.h);
     }
 
     // Mouse: move = drop under the cursor, resize = move split lines
@@ -1140,6 +1208,7 @@ function createCore(kwin, creators, cfg) {
         hook: hook,
         forget: forget,
         refresh: refresh,
+        snapPicked: snapPicked,
         dispatch: function (name) {
             const f = actions[name];
             if (!f) { log("unknown action " + name); return; }
