@@ -214,7 +214,8 @@ Item {
     // ---------------------------------------------------------------
     // Keybinding glossary (Super+Shift+G)
     // ---------------------------------------------------------------
-    // [group, label, action ids]; ids starting with "kde-" are KDE's own keys (see staticKeys)
+    // [group, label, action ids]; ids starting with "kde-" are KDE's own keys (see staticKeys).
+    // [group, label, [], fixed keys] lists keys that are not HyprKWin's own (shown as written)
     readonly property var glossaryRows: [
         ["Focus & move", "Move focus", ["focus-left", "focus-right", "focus-up", "focus-down"]],
         ["Focus & move", "Move window", ["move-left", "move-right", "move-up", "move-down"]],
@@ -283,7 +284,9 @@ Item {
         ["Apps & mouse", "File manager", ["kde-files"]],
         ["Apps & mouse", "Move window (drag)", ["kde-mousemove"]],
         ["Apps & mouse", "Resize window (drag)", ["kde-mouseresize"]],
-        ["Apps & mouse", "This glossary", ["glossary"]]
+        ["Apps & mouse", "This glossary", ["glossary"]],
+
+        ["Other tools", "MangoHud overlay: show or hide (universal, the same whether game mode is on or off)", [], ["Right Shift", "F12"]]
     ]
 
     // KDE's own defaults; hyprland-feel.sh replaces them through KeyOverrides
@@ -339,6 +342,10 @@ Item {
         const list = [];
         let unbound = 0;
         for (const row of glossaryRows) {
+            if (row[3]) {
+                list.push({ group: row[0], text: row[1], keys: row[3] });
+                continue;
+            }
             const keys = row[2].map(id => keyFor(id, ov)).filter(k => k && k !== "none");
             const missing = row[2].length - keys.length;
             if (!keys.length) {
