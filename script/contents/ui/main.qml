@@ -387,7 +387,7 @@ Item {
 
     function refreshLiveKeys() {
         const ask = function (s, done) {
-            KWin.callDBus("org.kde.kglobalaccel", "/kglobalaccel", "org.kde.KGlobalAccel", "shortcutKeys",
+            callDBus("org.kde.kglobalaccel", "/kglobalaccel", "org.kde.KGlobalAccel", "shortcutKeys",
                           ["kwin", "HyprKWin: " + s[0], "KWin", "HyprKWin: " + s[1]], function (result) { done(s, result); });
         };
         try {
