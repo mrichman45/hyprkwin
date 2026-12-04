@@ -19,10 +19,10 @@ PlasmaCore.Dialog {
     x: originX - pad
     y: originY - pad
 
-    // DialogWindow, as the glossary uses: the OnScreenDisplay type centres itself on the screen
-    // and ignores x and y, which is why the strip stayed in the middle.
+    // DialogWindow, as the glossary uses. Floating location centred the strip on the screen, so
+    // Plasma places it at the top edge instead; the tiles are laid out at the top of the work area.
     type: PlasmaCore.Dialog.DialogWindow
-    location: PlasmaCore.Types.Floating
+    location: PlasmaCore.Types.TopEdge
     flags: Qt.WindowDoesNotAcceptFocus | Qt.WindowStaysOnTopHint
     visible: false
     title: "HyprKWin snap zones"
