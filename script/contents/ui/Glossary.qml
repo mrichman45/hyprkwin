@@ -215,9 +215,8 @@ PlasmaCore.Dialog {
                                         width: col.width
                                         height: Math.max(keysRow.height, label.implicitHeight)
 
-                                        Flow {
+                                        Row {
                                             id: keysRow
-                                            width: implicitWidth
                                             spacing: 4
 
                                             Repeater {
