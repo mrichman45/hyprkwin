@@ -286,7 +286,8 @@ Item {
         ["Apps & mouse", "Resize window (drag)", ["kde-mouseresize"]],
         ["Apps & mouse", "This glossary", ["glossary"]],
 
-        ["Other tools", "MangoHud overlay: show or hide (universal, the same whether game mode is on or off)", [], ["Right Shift", "F12"]]
+        ["Other tools", "MangoHud overlay: show or hide (universal, the same whether game mode is on or off)", [], ["Right Shift+F12"]],
+        ["Other tools", "MangoHud frame-rate cap: cycle (universal, the same whether game mode is on or off)", [], ["Left Shift+F1"]]
     ]
 
     // KDE's own defaults; hyprland-feel.sh replaces them through KeyOverrides
