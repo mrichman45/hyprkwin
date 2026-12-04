@@ -45,7 +45,20 @@ PlasmaCore.Dialog {
         box.width = maxX - minX + 2 * pad;
         box.height = maxY - minY + 2 * pad;
         visible = true;
+        logPlacement("shown");
     }
+
+    // Records where Plasma actually put the strip, so a test shows the cause instead of a guess.
+    // Read with: journalctl --user -b | grep "snap strip"
+    function logPlacement(event) {
+        console.warn("hyprkwin: snap strip " + event + ": wanted origin " + (originX - pad) + "," + (originY - pad)
+            + " size " + box.width + "x" + box.height
+            + ", placed at " + strip.x + "," + strip.y + " size " + strip.width + "x" + strip.height
+            + ", location " + strip.location);
+    }
+
+    onXChanged: if (visible) logPlacement("moved x")
+    onYChanged: if (visible) logPlacement("moved y")
 
     function hide() {
         visible = false;
