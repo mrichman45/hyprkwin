@@ -87,6 +87,21 @@ Real fullscreen games are never moved or resized. While one is open, the windows
 
 Switching a game to real fullscreen in its own settings also avoids the problem.
 
+## Snapping on gaming desktops (like Windows 11)
+
+Desktops with tiling off snap windows the way Windows does. Tiled desktops keep the Hyprland layouts.
+
+| Action | How |
+| --- | --- |
+| Snap to a half or a quarter | Drag the window to a screen edge or corner |
+| Snap layouts | Super+Z, then click a zone; or press a layout's number, then a zone's number |
+| Snap layouts while dragging | Drag the window to the top middle of the screen, then drop it on a zone |
+| Fill the rest of the screen (Snap Assist) | After a snap, click one of the windows offered in the empty space; Esc skips |
+| Resize two snapped windows at once | Drag the border between them |
+
+- Windows you snap together through Snap Assist or a layout form a **snap group**: bringing one to the front brings the others too. Dragging a window out of its spot takes it out of the group.
+- Dragging a snapped window away gives it back its old size.
+
 ## Apps, mouse and changing keys
 
 | Action | With preset | Without preset | Hyprland default |

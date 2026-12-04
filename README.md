@@ -62,7 +62,7 @@ Anything else you change in KDE meanwhile is left alone.
 - **Fewer clashes:** every KDE shortcut that clashes with these is cleared, so Hyprland's keys win.
   Meta+Alt+G is always left alone. To protect your own keys, list them one per line in `~/.config/hyprkwin/keep.conf`.
 
-Everything else stays KDE: the panel, the launcher, System Settings, and titlebars and snapping on floating windows.
+Everything else stays KDE: the panel, the launcher, System Settings, and titlebars on floating windows.
 **Gaming desktop:** Setup asks which desktop is for games (desktop 2 unless you pick another, or none).
 That desktop always starts as normal KDE with no tiling, even after a reboot; every other desktop tiles.
 To change it later, use **Choose gaming desktop…** in the HyprKWin app, or `hyprkwin gaming-desktop N` (`none` to tile everything).
@@ -101,13 +101,21 @@ an option to hide titlebars on tiled windows, and floating windows kept above ti
 **Rules.** Class lists for windows that always float and windows that are never touched.
 Windows with a maximum size that is too small for their tile float automatically, as in Hyprland.
 
+**Windows-style snapping on gaming desktops.** Desktops with tiling off snap windows the way Windows 11 does.
+- **Snap to halves and quarters:** drag a window to an edge or corner. KWin's own quick tiling does this, and gives a window back its old size when you drag it away.
+- **Snap Assist:** after a snap, the empty space shows live thumbnails of your other windows. Pick one to fill that space, then the next empty space, until the screen is full. Esc or a click on the backdrop skips it.
+- **Snap Layouts:** **Super+Z** shows halves, half + two quarters, four quarters and top/bottom. Click a zone, or type a layout's number and then a zone's number. You can also drag a window to the top middle of the screen and drop it on a zone. Snap Assist then fills the rest of the layout.
+- **Snap groups:** windows snapped together come to the front together. Dragging the border between snapped windows resizes both.
+
+Each part can be switched off on the Snapping tab of the settings.
+
 **Animations** (optional effect). Pop-in, slide or fade when windows open or close, with an adjustable pop-in size.
 Tiles glide to their new spots, and you can pick a curve that overshoots like Hyprland's default.
 
 ## Settings
 
 Go to System Settings → Window Management → KWin Scripts → HyprKWin → gear icon.
-The page has tabs for General, Rules, Decoration, Special workspace, Dwindle, Master and Scrolling,
+The page has tabs for General, Rules, Decoration, Special workspace, Snapping, Dwindle, Master and Scrolling,
 and uses Hyprland's option names and defaults. Changes normally apply when you save. If one doesn't,
 turn the script off and on again.
 
@@ -134,6 +142,7 @@ The defaults use **Meta+Alt** so they don't clash with Plasma's own Meta shortcu
 | scrolling move ±col, colresize ±conf, consume_or_expel | Meta+Alt + PgDown PgUp / W, Shift+W / [ ] |
 | cyclenext / cycleprev, focuscurrentorlast, focusurgentorlast | Meta+Alt + N / Shift+N, B, U |
 | toggle tiling on this desktop (Hyprland ↔ normal KDE) | Meta+Alt+T |
+| snap layouts (gaming desktops) | Meta+Z |
 
 Workspace switching and moving windows to workspaces already exist in Plasma: Meta+1…9 (bind them under KWin shortcuts).
 
@@ -153,6 +162,9 @@ Workspace switching and moving windows to workspaces already exist in Plasma: Me
 - KWin doesn't report which edge you're dragging, so HyprKWin works it out from the geometry change.
 - As in Hyprland, `togglesplit` only sticks with `preserve_split` turned on.
 - Monocle hides background windows by making them transparent, as Hyprland does (alpha 0).
+- Snap Layouts offers only the layouts KWin's quick tiles can make: halves and quarters. Windows' three-column
+  layouts need more than one vertical split, and KWin's quick tiles have one.
+- Snap groups don't show up as one entry in the task manager or Alt+Tab, as they do in Windows. A script can't change those.
 
 ## Debugging
 
@@ -177,7 +189,7 @@ After changing an option in `tools/gen_config.py`, run `python3 tools/gen_config
 
 | Path | What it is |
 |---|---|
-| `script/` | the KWin script: `contents/code/*.js` (layouts and core), `contents/ui/*.qml` (KWin glue, glossary, on-screen messages) |
+| `script/` | the KWin script: `contents/code/*.js` (layouts, core, and `snap.js` for gaming-desktop snapping), `contents/ui/*.qml` (KWin glue, glossary, on-screen messages, Snap Assist and Snap Layouts) |
 | `effect/` | the optional animations effect |
 | `hyprkwin` | the on/off switch, control panel and `hyprkwin` command |
 | `check-keybinds.py` | keybinding clash report and fixer |

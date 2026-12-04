@@ -10,6 +10,8 @@
 //   special workspace    -> one per output, shown over every desktop
 //   fullscreen 0 / 1     -> KWin fullscreen / "maximize inside the layout"
 //   layoutmsg            -> core.dispatch("<layout>:<msg>")
+//
+// Desktops with tiling off (gaming mode) get Windows 11 snapping instead: see snap.js.
 
 function createCore(kwin, creators, cfg) {
     const DIR_UP = 0, DIR_RIGHT = 1, DIR_DOWN = 2, DIR_LEFT = 3;
@@ -96,6 +98,16 @@ function createCore(kwin, creators, cfg) {
     const engines = {};
     for (const name of LAYOUTS)
         engines[name] = creators[name](ctx);
+
+    // Windows-style snapping on desktops with tiling off
+    const snap = creators.snap ? creators.snap(kwin, {
+        cfg: cfg,
+        desktopTiled: function (d) { return desktopTiled(d); },
+        isManageable: function (w) { return isManageable(w); },
+        history: function () { return history; },
+        windows: function () { return Object.keys(states).map(function (k) { return states[k].win; }); },
+        log: log
+    }) : null;
 
     // ------------------------------------------------------------------
     // Spaces
@@ -418,12 +430,19 @@ function createCore(kwin, creators, cfg) {
         let before = null;
         w.interactiveMoveResizeStarted.connect(function () {
             before = st(w).space ? toRect(w.frameGeometry) : null;
+            if (snap) snap.dragStarted(w);
         });
+        if (snap && w.interactiveMoveResizeStepped)
+            w.interactiveMoveResizeStepped.connect(function () { snap.dragStepped(w); });
         w.interactiveMoveResizeFinished.connect(function () {
             const b = before;
             before = null;
+            if (snap && snap.dragFinished(w))
+                return;
             onDragEnd(w, b);
         });
+        if (snap)
+            snap.hook(w);
 
         refresh(w);
     }
@@ -436,6 +455,8 @@ function createCore(kwin, creators, cfg) {
         removeFromSpace(w);
         erase(history, w);
         delete states[wid(w)];
+        if (snap)
+            snap.forget(w);
 
         // getNextCandidate: focus the closest window, like Hyprland
         if (wasActive && key && spaces[key] && oldBox) {
@@ -957,6 +978,7 @@ function createCore(kwin, creators, cfg) {
         "toggle-tiling": toggleTiling,
         "ratio+": () => ratio(1),
         "ratio-": () => ratio(-1),
+        "snaplayouts": () => { if (snap) snap.openLayouts(kwin.ws.activeWindow); },
 
         "dwindle:togglesplit": () => layoutMsg("dwindle", "togglesplit"),
         "dwindle:swapsplit": () => layoutMsg("dwindle", "swapsplit"),
@@ -1021,6 +1043,8 @@ function createCore(kwin, creators, cfg) {
     };
 
     function retileAll() {
+        if (snap)
+            snap.cancel();
         for (const k in spaces)
             layoutOf(spaces[k]).recalc(spaces[k]);
         applyLookAll();
@@ -1066,8 +1090,11 @@ function createCore(kwin, creators, cfg) {
                 layoutOf(sp).onFocus(sp, w, false);
             }
             applyLookAll();
+            if (snap)
+                snap.onActivated(w);
         },
         retileAll: retileAll,
+        snap: snap,
         reload: reload,
         // for tests
         _spaces: spaces, _states: states, _engines: engines, _ctx: ctx, _setLayout: setLayout

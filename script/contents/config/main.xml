@@ -76,6 +76,18 @@
       <label>Special workspace size (special_scale_factor)</label>
       <default>0.9</default>
     </entry>
+    <entry name="SnapAssist" type="Bool">
+      <label>Snap Assist on gaming desktops: after a snap, offer your other windows for the empty space</label>
+      <default>true</default>
+    </entry>
+    <entry name="SnapLayoutsOnDrag" type="Bool">
+      <label>Show snap layouts when a window is dragged to the top middle of the screen (Super+Z always works)</label>
+      <default>true</default>
+    </entry>
+    <entry name="SnapGroups" type="Bool">
+      <label>Snap groups: windows snapped together come to the front together</label>
+      <default>true</default>
+    </entry>
     <entry name="DwindleForceSplit" type="Int">
       <label>New window side (force_split)</label>
       <default>0</default>

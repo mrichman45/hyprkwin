@@ -57,6 +57,14 @@
        <item row="0" column="1"><widget class="QDoubleSpinBox" name="kcfg_SpecialScaleFactor"><property name="minimum"><double>0.1</double></property><property name="maximum"><double>1.0</double></property><property name="singleStep"><double>0.05</double></property><property name="decimals"><number>3</number></property></widget></item>
       </layout>
      </widget>
+     <widget class="QWidget" name="tabSnapping">
+      <attribute name="title"><string>Snapping</string></attribute>
+      <layout class="QFormLayout" name="formSnapping">
+       <item row="0" column="0" colspan="2"><widget class="QCheckBox" name="kcfg_SnapAssist"><property name="text"><string>Snap Assist on gaming desktops: after a snap, offer your other windows for the empty space</string></property></widget></item>
+       <item row="1" column="0" colspan="2"><widget class="QCheckBox" name="kcfg_SnapLayoutsOnDrag"><property name="text"><string>Show snap layouts when a window is dragged to the top middle of the screen (Super+Z always works)</string></property></widget></item>
+       <item row="2" column="0" colspan="2"><widget class="QCheckBox" name="kcfg_SnapGroups"><property name="text"><string>Snap groups: windows snapped together come to the front together</string></property></widget></item>
+      </layout>
+     </widget>
      <widget class="QWidget" name="tabDwindle">
       <attribute name="title"><string>Dwindle</string></attribute>
       <layout class="QFormLayout" name="formDwindle">
