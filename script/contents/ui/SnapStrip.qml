@@ -19,7 +19,9 @@ PlasmaCore.Dialog {
     x: originX - pad
     y: originY - pad
 
-    type: PlasmaCore.Dialog.OnScreenDisplay
+    // DialogWindow, as the glossary uses: the OnScreenDisplay type centres itself on the screen
+    // and ignores x and y, which is why the strip stayed in the middle.
+    type: PlasmaCore.Dialog.DialogWindow
     location: PlasmaCore.Types.Floating
     flags: Qt.WindowDoesNotAcceptFocus | Qt.WindowStaysOnTopHint
     visible: false
