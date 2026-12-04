@@ -14,6 +14,11 @@ PlasmaCore.Dialog {
     property real originY: 0
     readonly property real pad: 16
 
+    // Placed by bindings, the same way Osd.qml places itself, so the dialog keeps its position
+    // when it is shown. Assigning x and y once in show() was overridden and the strip drifted.
+    x: originX - pad
+    y: originY - pad
+
     type: PlasmaCore.Dialog.OnScreenDisplay
     location: PlasmaCore.Types.Floating
     flags: Qt.WindowDoesNotAcceptFocus | Qt.WindowStaysOnTopHint
@@ -37,8 +42,6 @@ PlasmaCore.Dialog {
         originY = minY;
         box.width = maxX - minX + 2 * pad;
         box.height = maxY - minY + 2 * pad;
-        x = originX - pad;
-        y = originY - pad;
         visible = true;
     }
 
