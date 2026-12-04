@@ -151,9 +151,17 @@ Item {
             Workspace["slotWindowQuickTile" + slot]();
         },
         snapUI: {
-            showAssist: function (zone, items, screen) { if (root.assistPopup) root.assistPopup.open(zone, items, screen); },
+            showAssist: function (zone, items, screen) {
+                if (!root.assistPopup) return;
+                root.assistPopup.open(zone, items, screen);
+                Qt.callLater(root.placeSnapPopups);
+            },
             hideAssist: function () { if (root.assistPopup) root.assistPopup.close(); },
-            showLayouts: function (model, origin, drag, screen) { if (root.layoutsPopup) root.layoutsPopup.open(model, origin, drag, screen); },
+            showLayouts: function (model, origin, drag, screen) {
+                if (!root.layoutsPopup) return;
+                root.layoutsPopup.open(model, origin, drag, screen);
+                Qt.callLater(root.placeSnapPopups);
+            },
             highlightLayouts: function (li, zi) { if (root.layoutsPopup) root.layoutsPopup.highlight(li, zi); },
             hideLayouts: function () { if (root.layoutsPopup) root.layoutsPopup.close(); }
         }
@@ -509,6 +517,56 @@ Item {
     readonly property var assistPopup: assistLoader.item
     readonly property var layoutsPopup: layoutsLoader.item
 
+    // Plasma centres its pop-ups on the screen and ignores the position asked for, so once a snap
+    // pop-up is on screen the script moves it where it belongs, like any other window.
+    function snapPopupRect(caption) {
+        if (caption === "HyprKWin Snap Assist" && assistPopup && assistPopup.visible) {
+            const z = assistPopup.zone;
+            return Qt.rect(z.x, z.y, z.width, z.height);
+        }
+        if (caption === "HyprKWin Snap Layouts" && layoutsPopup && layoutsPopup.visible) {
+            const o = layoutsPopup.origin, m = layoutsPopup.model;
+            return Qt.rect(o.x, o.y, m.width, m.height);
+        }
+        return null;
+    }
+
+    function placeSnapPopups() {
+        const all = Workspace.windows || [];
+        for (let i = 0; i < all.length; ++i)
+            placeSnapPopup(all[i]);
+    }
+
+    function placeSnapPopup(w) {
+        if (!w || String(w.caption).indexOf("HyprKWin Snap") !== 0)
+            return;
+        const move = function () {
+            const r = root.snapPopupRect(String(w.caption));
+            if (!r || w.deleted)
+                return;
+            const g = w.frameGeometry;
+            if (Math.abs(g.x - r.x) > 1 || Math.abs(g.y - r.y) > 1 || Math.abs(g.width - r.width) > 1 || Math.abs(g.height - r.height) > 1) {
+                w.frameGeometry = r;
+                console.warn("hyprkwin: moved " + w.caption + " from " + g.x + "," + g.y + " to " + r.x + "," + r.y
+                             + " " + r.width + "x" + r.height);
+            }
+        };
+        move();
+        Qt.callLater(move);              // again once KWin has placed it
+        placeTimer.target = w;
+        placeTimer.move = move;
+        placeTimer.restart();
+    }
+
+    // and once more a moment later, in case Plasma re-centres it after the first frame
+    Timer {
+        id: placeTimer
+        property var target: null
+        property var move: null
+        interval: 120
+        onTriggered: if (move) move()
+    }
+
     // the snap pop-ups report back to snap.js
     Connections {
         target: root.assistPopup
@@ -550,7 +608,10 @@ Item {
 
     Connections {
         target: Workspace
-        function onWindowAdded(w) { if (root.core) root.core.hook(w); }
+        function onWindowAdded(w) {
+            root.placeSnapPopup(w);
+            if (root.core) root.core.hook(w);
+        }
         function onWindowRemoved(w) { if (root.core) root.core.forget(w); }
         function onWindowActivated(w) { if (root.core && w) root.core.onActivated(w); }
         function onScreensChanged() { if (root.core) root.core.retileAll(); }
