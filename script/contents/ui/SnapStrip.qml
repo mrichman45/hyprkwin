@@ -33,13 +33,6 @@ PlasmaCore.Dialog {
     visible: false
     title: "HyprKWin snap zones"
 
-    // Snap Assist stays up for a few seconds, then goes away if nothing is clicked.
-    Timer {
-        id: assistTimer
-        interval: 10000
-        onTriggered: strip.hide()
-    }
-
     function show(list, asAssist) {
         if (!list || list.length === 0) {
             visible = false;
@@ -90,6 +83,14 @@ PlasmaCore.Dialog {
         radius: 12
         border.width: 2
         border.color: "#ff33ccff"
+
+        // Snap Assist stays up for a few seconds, then goes away if nothing is clicked.
+        // It lives in the visual item because the dialog itself only takes visual children.
+        Timer {
+            id: assistTimer
+            interval: 10000
+            onTriggered: strip.hide()
+        }
 
         Repeater {
             model: strip.tiles
