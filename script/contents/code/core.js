@@ -421,6 +421,7 @@ function createCore(kwin, creators, cfg) {
             if (w.move)
                 snapStart(w);
         });
+        w.interactiveMoveResizeStepped.connect(function () { snapStep(w); });
         w.interactiveMoveResizeFinished.connect(function () {
             const b = before;
             before = null;
@@ -456,7 +457,8 @@ function createCore(kwin, creators, cfg) {
     // Only Game mode does this; tiled desktops keep their own layouts.
     // ------------------------------------------------------------------
     const snapTileW = 150, snapTileH = 84, snapGap = 12;
-    let snapping = null;   // { win, tiles } while a drag shows the strip
+    const snapTriggerH = 6;   // the strip appears when the cursor reaches this band at the top of the work area
+    let snapping = null;      // { win, area, tiles, shown } for the window being dragged
 
     function snapZonesFor(a) {
         const x = a.x, y = a.y, w = a.w, h = a.h;
@@ -490,8 +492,27 @@ function createCore(kwin, creators, cfg) {
         const g = toRect(w.frameGeometry);
         const out = kwin.screenAt({ x: g.x + g.w / 2, y: g.y + g.h / 2 });
         const a = toRect(kwin.area(kwin.MaximizeArea, out, desk));
-        snapping = { win: w, tiles: snapStripFor(a) };
-        kwin.snapStrip(true, snapping.tiles.map(function (t) { return { name: t.name, r: t.r }; }));
+        snapping = { win: w, area: a, tiles: snapStripFor(a), shown: false };
+    }
+
+    function inRect(p, r, margin) {
+        return p.x >= r.x - margin && p.x < r.x + r.w + margin && p.y >= r.y - margin && p.y < r.y + r.h + margin;
+    }
+
+    // Called on every step of a drag. The strip shows only while the cursor is in the top band of the
+    // work area, or over the strip itself, so a drag elsewhere never shows it.
+    function snapStep(w) {
+        if (!snapping || snapping.win !== w)
+            return;
+        const p = kwin.ws.cursorPos;
+        const a = snapping.area;
+        const onEdge = inRect(p, rect(a.x, a.y, a.w, snapTriggerH), 0);
+        const overStrip = snapping.shown && snapping.tiles.some(function (t) { return inRect(p, t.r, 24); });
+        const want = onEdge || overStrip;
+        if (want === snapping.shown)
+            return;
+        snapping.shown = want;
+        kwin.snapStrip(want, want ? snapping.tiles.map(function (t) { return { name: t.name, r: t.r }; }) : []);
     }
 
     // Returns true when a zone took the window, so the normal drag handling is skipped.
@@ -499,8 +520,10 @@ function createCore(kwin, creators, cfg) {
         if (!snapping || snapping.win !== w)
             return false;
         const tiles = snapping.tiles;
+        const wasShown = snapping.shown;
         snapping = null;
-        kwin.snapStrip(false, []);
+        if (wasShown)
+            kwin.snapStrip(false, []);
         if (!alive(w))
             return false;
         const p = kwin.ws.cursorPos;

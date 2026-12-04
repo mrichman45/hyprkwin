@@ -30,7 +30,7 @@ function makeEnv(opts = {}) {
       minimized: false, fullScreen: false, resourceClass: name.toLowerCase(), frameGeometry: { x: 100, y: 100, width: 800, height: 600 },
       maxSize: { width: 32767, height: 32767 }, noBorder: false, keepAbove: false, opacity: 1, demandsAttention: false,
       closeWindow() {} }, extra);
-    for (const s of ['minimizedChanged', 'desktopsChanged', 'outputChanged', 'fullScreenChanged', 'interactiveMoveResizeStarted', 'interactiveMoveResizeFinished'])
+    for (const s of ['minimizedChanged', 'desktopsChanged', 'outputChanged', 'fullScreenChanged', 'interactiveMoveResizeStarted', 'interactiveMoveResizeStepped', 'interactiveMoveResizeFinished'])
       w[s] = sig();
     ws.windows.push(w);
     core.hook(w);
