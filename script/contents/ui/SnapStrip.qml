@@ -1,9 +1,12 @@
 /*
- * Game mode snap strip. Two uses, both at the top of the screen:
- *  - drop zones: shown while a window is dragged to the top edge; the script decides the zone from
- *    where the cursor is when the drag ends, so nothing here needs pointer events.
- *  - Snap Assist: after a window takes a half or quarter, the free space offers the other windows.
- *    Clicking one emits picked(index); the script moves that window into the free space.
+ * Game mode snap preview, like Windows: while a window is dragged to a screen edge or corner, the
+ * zone it would snap into is shaded on the screen. The script decides the zone from the cursor, so
+ * nothing here needs pointer events.
+ *
+ * Snap Assist uses the same window: after a snap, the free space shows the other windows as tiles,
+ * and clicking one emits picked(index).
+ *
+ * The dialog covers the whole screen, so wherever Plasma centres it, it lands on the screen.
  * It never takes focus.
  */
 import QtQuick
@@ -12,60 +15,43 @@ import org.kde.plasma.core as PlasmaCore
 PlasmaCore.Dialog {
     id: strip
 
-    property var tiles: []      // [{ name, r }], screen rectangles from the script
-    property real originX: 0    // left edge of the strip's bounding box, in screen coordinates
-    property real originY: 0
-    property bool assist: false // true when the tiles are Snap Assist choices and can be clicked
-    readonly property real pad: 16
+    property var tiles: []          // [{ name, r }] in screen coordinates
+    property rect screenGeo: Qt.rect(0, 0, 1920, 1080)
+    property bool assist: false     // true for Snap Assist: the tiles are clickable
+    readonly property bool shaded: !assist && tiles.length > 0
 
     signal picked(int index)
 
-    // Placed by bindings, the same way Osd.qml places itself, so the dialog keeps its position
-    // when it is shown. Assigning x and y once in show() was overridden and the strip drifted.
-    x: originX - pad
-    y: originY - pad
-
-    // DialogWindow, as the glossary uses. Floating location centred the strip on the screen, so
-    // Plasma places it at the top edge instead; the tiles are laid out at the top of the work area.
     type: PlasmaCore.Dialog.DialogWindow
-    location: PlasmaCore.Types.TopEdge
+    location: PlasmaCore.Types.Floating
+    backgroundHints: PlasmaCore.Types.NoBackground
     flags: Qt.WindowDoesNotAcceptFocus | Qt.WindowStaysOnTopHint
     visible: false
     title: "HyprKWin snap zones"
 
-    function show(list, asAssist) {
+    function show(list, asAssist, screen) {
         if (!list || list.length === 0) {
             visible = false;
             return;
         }
+        if (screen)
+            screenGeo = screen;
         assist = asAssist === true;
         if (assist)
             assistTimer.restart();
         else
             assistTimer.stop();
         tiles = list;
-        let minX = list[0].r.x, minY = list[0].r.y, maxX = 0, maxY = 0;
-        for (const t of list) {
-            minX = Math.min(minX, t.r.x);
-            minY = Math.min(minY, t.r.y);
-            maxX = Math.max(maxX, t.r.x + t.r.w);
-            maxY = Math.max(maxY, t.r.y + t.r.h);
-        }
-        originX = minX;
-        originY = minY;
-        box.width = maxX - minX + 2 * pad;
-        box.height = maxY - minY + 2 * pad;
         visible = true;
         logPlacement("shown");
     }
 
-    // Records where Plasma actually put the strip, so a test shows the cause instead of a guess.
+    // Records where Plasma actually put the dialog, so a test shows the cause instead of a guess.
     // Read with: journalctl --user -b | grep "snap strip"
     function logPlacement(event) {
-        console.warn("hyprkwin: snap strip " + event + ": wanted origin " + (originX - pad) + "," + (originY - pad)
-            + " size " + box.width + "x" + box.height
-            + ", placed at " + strip.x + "," + strip.y + " size " + strip.width + "x" + strip.height
-            + ", location " + strip.location);
+        console.warn("hyprkwin: snap strip " + event + ": screen " + screenGeo.x + "," + screenGeo.y
+            + " " + screenGeo.width + "x" + screenGeo.height
+            + ", placed at " + strip.x + "," + strip.y + " size " + strip.width + "x" + strip.height);
     }
 
     onXChanged: if (visible) logPlacement("moved x")
@@ -77,12 +63,10 @@ PlasmaCore.Dialog {
         visible = false;
     }
 
-    mainItem: Rectangle {
+    mainItem: Item {
         id: box
-        color: "#ee1e1e2e"
-        radius: 12
-        border.width: 2
-        border.color: "#ff33ccff"
+        width: strip.screenGeo.width
+        height: strip.screenGeo.height
 
         // Snap Assist stays up for a few seconds, then goes away if nothing is clicked.
         // It lives in the visual item because the dialog itself only takes visual children.
@@ -97,14 +81,16 @@ PlasmaCore.Dialog {
             delegate: Rectangle {
                 required property var modelData
                 required property int index
-                x: modelData.r.x - strip.originX + strip.pad
-                y: modelData.r.y - strip.originY + strip.pad
+                x: modelData.r.x - strip.screenGeo.x
+                y: modelData.r.y - strip.screenGeo.y
                 width: modelData.r.w
                 height: modelData.r.h
-                radius: 8
-                color: strip.assist && clicks.containsMouse ? "#ff45475a" : "#ff313244"
-                border.width: 1
-                border.color: "#ff585b70"
+                radius: strip.assist ? 8 : 0
+                color: strip.assist
+                    ? (clicks.containsMouse ? "#ee45475a" : "#ee1e1e2e")
+                    : "#4d33ccff"
+                border.width: strip.assist ? 1 : 2
+                border.color: strip.assist ? "#ff585b70" : "#ff33ccff"
 
                 Text {
                     anchors.centerIn: parent
@@ -113,7 +99,7 @@ PlasmaCore.Dialog {
                     wrapMode: Text.WordWrap
                     text: modelData.name
                     color: "#ffcdd6f4"
-                    font.pixelSize: 13
+                    font.pixelSize: 16
                     elide: Text.ElideRight
                     maximumLineCount: 3
                 }

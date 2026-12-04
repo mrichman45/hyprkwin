@@ -457,8 +457,8 @@ function createCore(kwin, creators, cfg) {
     // Only Game mode does this; tiled desktops keep their own layouts.
     // ------------------------------------------------------------------
     const snapTileW = 150, snapTileH = 84, snapGap = 12;
-    const snapTriggerH = 6;   // the strip appears when the cursor reaches this band at the top of the work area
-    let snapping = null;      // { win, area, tiles, shown } for the window being dragged
+    const snapEdgeW = 12, snapCornerW = 60;   // how close to an edge or corner the cursor must be
+    let snapping = null;      // { win, area, screen, zone } for the window being dragged
 
     function snapZonesFor(a) {
         const x = a.x, y = a.y, w = a.w, h = a.h;
@@ -473,14 +473,24 @@ function createCore(kwin, creators, cfg) {
         ];
     }
 
-    // The strip's tiles: each has the screen rectangle it is drawn in (r) and the zone it stands for (zone)
-    function snapStripFor(a) {
-        const zones = snapZonesFor(a);
-        const total = zones.length * snapTileW + (zones.length - 1) * snapGap;
-        const x0 = a.x + (a.w - total) / 2, y0 = a.y + 16;
-        return zones.map(function (z, i) {
-            return { name: z.name, r: rect(x0 + i * (snapTileW + snapGap), y0, snapTileW, snapTileH), zone: z.r };
-        });
+    // The zone under the cursor, or null. Edges give the halves and maximize; corners give the quarters.
+    function snapZoneAt(a, p) {
+        if (!inRect(p, a, 0))
+            return null;
+        const top = p.y < a.y + snapEdgeW, bottom = p.y >= a.y + a.h - snapEdgeW;
+        const left = p.x < a.x + snapEdgeW, right = p.x >= a.x + a.w - snapEdgeW;
+        const nearL = p.x < a.x + snapCornerW, nearR = p.x >= a.x + a.w - snapCornerW;
+        let name = null;
+        if (top && nearL) name = "Top left";
+        else if (top && nearR) name = "Top right";
+        else if (bottom && nearL) name = "Bottom left";
+        else if (bottom && nearR) name = "Bottom right";
+        else if (left) name = "Left half";
+        else if (right) name = "Right half";
+        else if (top) name = "Maximize";
+        if (!name)
+            return null;
+        return snapZonesFor(a).find(function (z) { return z.name === name; });
     }
 
     function snapStart(w) {
@@ -493,7 +503,8 @@ function createCore(kwin, creators, cfg) {
         const g = toRect(w.frameGeometry);
         const out = kwin.screenAt({ x: g.x + g.w / 2, y: g.y + g.h / 2 });
         const a = toRect(kwin.area(kwin.MaximizeArea, out, desk));
-        snapping = { win: w, area: a, tiles: snapStripFor(a), shown: false };
+        const screen = toRect(kwin.area(kwin.FullScreenArea, out, desk));
+        snapping = { win: w, area: a, screen: screen, zone: null };
     }
 
     function inRect(p, r, margin) {
@@ -505,37 +516,27 @@ function createCore(kwin, creators, cfg) {
     function snapStep(w) {
         if (!snapping || snapping.win !== w)
             return;
-        const p = kwin.ws.cursorPos;
-        const a = snapping.area;
-        const onEdge = inRect(p, rect(a.x, a.y, a.w, snapTriggerH), 0);
-        const overStrip = snapping.shown && snapping.tiles.some(function (t) { return inRect(p, t.r, 24); });
-        const want = onEdge || overStrip;
-        if (want === snapping.shown)
+        const zone = snapZoneAt(snapping.area, kwin.ws.cursorPos);
+        if (zone === snapping.zone)
             return;
-        snapping.shown = want;
-        kwin.snapStrip(want, want ? snapping.tiles.map(function (t) { return { name: t.name, r: t.r }; }) : []);
+        snapping.zone = zone;
+        if (zone)
+            kwin.snapStrip(true, [{ name: zone.name, r: zone.r }], snapping.screen);
+        else
+            kwin.snapStrip(false, [], snapping.screen);
     }
 
     // Returns true when a zone took the window, so the normal drag handling is skipped.
     function snapEnd(w) {
         if (!snapping || snapping.win !== w)
             return false;
-        const tiles = snapping.tiles;
-        const area = snapping.area;
-        const wasShown = snapping.shown;
+        const zone = snapping.zone, area = snapping.area;
         snapping = null;
-        if (wasShown)
-            kwin.snapStrip(false, []);
-        if (!alive(w))
+        kwin.snapStrip(false, [], null);
+        if (!alive(w) || !zone)
             return false;
-        const p = kwin.ws.cursorPos;
-        const hit = tiles.find(function (t) {
-            return p.x >= t.r.x && p.x < t.r.x + t.r.w && p.y >= t.r.y && p.y < t.r.y + t.r.h;
-        });
-        if (!hit)
-            return false;
-        setGeom(w, hit.zone.x, hit.zone.y, hit.zone.w, hit.zone.h);
-        showAssist(w, hit.zone, area);
+        setGeom(w, zone.r.x, zone.r.y, zone.r.w, zone.r.h);
+        showAssist(w, zone.r, area);
         return true;
     }
 
@@ -585,7 +586,7 @@ function createCore(kwin, creators, cfg) {
             return { name: x.caption, r: rect(free.x + gap + i * (tileW + gap), y, tileW, snapTileH) };
         });
         assist = { free: free, wins: wins };
-        kwin.snapAssist(true, tiles);
+        kwin.snapAssist(true, tiles, toRect(kwin.area(kwin.FullScreenArea, w.output, desk)));
     }
 
     function hideAssist() {

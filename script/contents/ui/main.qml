@@ -125,19 +125,19 @@ Item {
         raise: function (w) { try { Workspace.raiseWindow(w); } catch (e) { Workspace.activeWindow = w; } },
         toggleMaximize: function (w) { Workspace.activeWindow = w; Workspace.slotWindowMaximize(); },
         osd: function (text, detail) { root.showOsd(text, detail); },
-        snapStrip: function (show, tiles) {
+        snapStrip: function (show, tiles, screen) {
             if (!root.snapPopup)
                 return;
             if (show)
-                root.snapPopup.show(tiles, false);
+                root.snapPopup.show(tiles, false, screen);
             else
                 root.snapPopup.hide();
         },
-        snapAssist: function (show, tiles) {
+        snapAssist: function (show, tiles, screen) {
             if (!root.snapPopup)
                 return;
             if (show)
-                root.snapPopup.show(tiles, true);
+                root.snapPopup.show(tiles, true, screen);
             else
                 root.snapPopup.hide();
         },
