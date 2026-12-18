@@ -176,4 +176,11 @@ test('animations effect: open, glide and close', () => {
   assert.deepEqual(types(1), [4, 3]);       // glide: size + translation
   ctx.effects.windowClosed.emit(w);
   assert.equal(calls.length, 3);
+
+  // with Fall Apart on, closing is left to it: no close animation and no grab
+  ctx.effects.isEffectLoaded = name => name === 'fallapart';
+  const w2 = { ...w, _d: {}, hyprOpen: undefined };
+  ctx.effects.windowClosed.emit(w2);
+  assert.equal(calls.length, 3);
+  assert.equal(w2._d[11], undefined);
 });

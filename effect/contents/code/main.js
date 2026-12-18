@@ -6,12 +6,25 @@
  *   animation = windowsMove, 1, ...                              -> tiles glide to new spots
  *
  * Turn off KWin's own Scale / Glide / Fade effects while this one is on.
+ * If a close-only effect such as Fall Apart is on, closing is left to it.
  */
 "use strict";
 
 var hyprAnim = {
     curves: [QEasingCurve.OutBack, QEasingCurve.OutExpo, QEasingCurve.OutCubic, QEasingCurve.InOutCubic, QEasingCurve.Linear],
     styles: ["popin", "slide", "fade", "none"],
+    // KDE effects that animate closing windows and step aside when another effect grabs the window
+    closeEffects: ["fallapart"],
+
+    closeEffectLoaded: function () {
+        if (typeof effects.isEffectLoaded !== "function")
+            return false;
+        for (var i = 0; i < hyprAnim.closeEffects.length; ++i) {
+            if (effects.isEffectLoaded(hyprAnim.closeEffects[i]))
+                return true;
+        }
+        return false;
+    },
 
     loadConfig: function () {
         hyprAnim.openStyle = hyprAnim.styles[effect.readConfig("OpenStyle", 0)] || "popin";
@@ -86,6 +99,11 @@ var hyprAnim = {
             return;
         if (window.data(Effect.WindowClosedGrabRole))
             return;
+        // Fall Apart gives up on any window another effect has grabbed, so let it have closing
+        if (hyprAnim.closeEffectLoaded()) {
+            hyprAnim.cancelMove(window);
+            return;
+        }
         window.setData(Effect.WindowClosedGrabRole, effect);
         hyprAnim.cancelMove(window);
         if (window.hyprOpen) {

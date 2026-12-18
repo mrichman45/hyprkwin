@@ -103,6 +103,7 @@ Windows with a maximum size that is too small for their tile float automatically
 
 **Animations** (optional effect). Pop-in, slide or fade when windows open or close, with an adjustable pop-in size.
 Tiles glide to their new spots, and you can pick a curve that overshoots like Hyprland's default.
+If you turn on KDE's Fall Apart effect, closing windows fall apart instead of using HyprKWin's close animation.
 
 ## Settings
 
