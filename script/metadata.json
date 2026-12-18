@@ -5,7 +5,7 @@
         "Name": "HyprKWin",
         "Description": "Hyprland's tiling for Plasma: dwindle, master, scrolling and monocle layouts, special workspace, pseudotiling and Hyprland's options",
         "Icon": "view-grid",
-        "Version": "1.1",
+        "Version": "1.2",
         "License": "BSD-3-Clause",
         "Authors": [
             {

@@ -6,7 +6,7 @@
         "Description": "Hyprland-style window animations: pop-in, slide or fade on open and close, and windows gliding when tiles move",
         "Category": "Appearance",
         "Icon": "preferences-system-windows-effect",
-        "Version": "1.1",
+        "Version": "1.2",
         "License": "BSD-3-Clause",
         "Authors": [
             {
