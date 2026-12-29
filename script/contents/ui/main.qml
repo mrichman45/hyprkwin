@@ -15,6 +15,7 @@ import "../code/master.js" as Master
 import "../code/scrolling.js" as Scrolling
 import "../code/monocle.js" as Monocle
 import "../code/core.js" as Core
+import "../code/snap.js" as Snap
 
 Item {
     id: root
@@ -92,6 +93,11 @@ Item {
                 always_keep_position: rc("MasterAlwaysKeepPosition", false),
                 focus_master_on_close: rc("MasterFocusMasterOnClose", false)
             },
+            snap: {
+                assist: rc("SnapAssist", true),
+                layouts_on_drag: rc("SnapLayoutsOnDrag", true),
+                groups: rc("SnapGroups", true)
+            },
             scrolling: {
                 column_width: rc("ScrollingColumnWidth", 0.5),
                 fullscreen_on_one_column: rc("ScrollingFullscreenOnOneColumn", true),
@@ -125,8 +131,55 @@ Item {
         raise: function (w) { try { Workspace.raiseWindow(w); } catch (e) { Workspace.activeWindow = w; } },
         toggleMaximize: function (w) { Workspace.activeWindow = w; Workspace.slotWindowMaximize(); },
         osd: function (text, detail) { root.showOsd(text, detail); },
-        log: function (m) { console.warn(m); }
+        log: function (m) { console.warn(m); },
+
+        // ---- snapping (snap.js) ----
+        now: function () { return Date.now(); },
+        later: function (f) { laterTimer.queue.push(f); laterTimer.start(); },
+        // put a window in a tile: tile.manage() since Plasma 6.4, writing window.tile before
+        manageTile: function (tile, w) {
+            if (typeof tile.manage === "function")
+                return tile.manage(w);
+            w.tile = tile;
+            return w.tile === tile;
+        },
+        // KWin's own quick-tile action, for a screen where no window is snapped yet
+        quickTile: function (w, zone) {
+            const slot = { L: "Left", R: "Right", T: "Top", B: "Bottom", TL: "TopLeft", TR: "TopRight",
+                           BL: "BottomLeft", BR: "BottomRight" }[zone];
+            Workspace.activeWindow = w;
+            Workspace["slotWindowQuickTile" + slot]();
+        },
+        snapUI: {
+            showAssist: function (zone, items, screen) {
+                if (!root.assistPopup) return;
+                root.assistPopup.open(zone, items, screen);
+                Qt.callLater(root.placeSnapPopups);
+            },
+            hideAssist: function () { if (root.assistPopup) root.assistPopup.close(); },
+            showLayouts: function (model, origin, drag, screen) {
+                if (!root.layoutsPopup) return;
+                root.layoutsPopup.open(model, origin, drag, screen);
+                Qt.callLater(root.placeSnapPopups);
+            },
+            highlightLayouts: function (li, zi) { if (root.layoutsPopup) root.layoutsPopup.highlight(li, zi); },
+            hideLayouts: function () { if (root.layoutsPopup) root.layoutsPopup.close(); }
+        }
     })
+
+    // Runs snap.js's deferred steps after KWin has finished what it was doing (a drop, a tile change).
+    Timer {
+        id: laterTimer
+        property var queue: []
+        interval: 30
+        onTriggered: {
+            const q = queue;
+            queue = [];
+            for (const f of q) {
+                try { f(); } catch (e) { console.warn("hyprkwin: snap step failed: " + e); }
+            }
+        }
+    }
 
     // ---------------------------------------------------------------
     // Shortcuts. Defaults use Meta+Alt so they don't clash with Plasma's Meta bindings.
@@ -165,6 +218,7 @@ Item {
         ["retile", "re-tile everything", ""],
         ["ratio+", "grow split (splitratio / mfact / colresize)", "Meta+Alt+="],
         ["ratio-", "shrink split (splitratio / mfact / colresize)", "Meta+Alt+-"],
+        ["snaplayouts", "snap layouts (gaming desktops)", "Meta+Z"],
 
         ["dwindle:togglesplit", "dwindle: togglesplit", "Meta+Alt+E"],
         ["dwindle:swapsplit", "dwindle: swapsplit", "Meta+Alt+X"],
@@ -242,6 +296,11 @@ Item {
         ["Workspaces", "Send to / back from scratchpad", ["movetoworkspace-special"]],
         ["Workspaces", "Send to scratchpad quietly", ["movetoworkspacesilent-special"]],
         ["Workspaces", "Gaming mode (tiling off) for this desktop", ["toggle-tiling"]],
+
+        ["Snapping (gaming desktops)", "Snap layouts", ["snaplayouts"]],
+        ["Snapping (gaming desktops)", "Snap to a half or quarter", [], ["Drag to edge"]],
+        ["Snapping (gaming desktops)", "Snap layouts while dragging a window", [], ["Drag to top"]],
+        ["Snapping (gaming desktops)", "Resize snapped windows together", [], ["Drag border"]],
 
         ["Layouts", "Next / previous layout", ["layout-next", "layout-prev"]],
         ["Layouts", "Dwindle / master / scrolling / monocle", ["layout-dwindle", "layout-master", "layout-scrolling", "layout-monocle"]],
@@ -444,8 +503,84 @@ Item {
         source: "Osd.qml"
         onStatusChanged: if (status === Loader.Error) console.warn("hyprkwin: on-screen message failed to load")
     }
+    Loader {
+        id: assistLoader
+        source: "SnapAssist.qml"
+        onStatusChanged: if (status === Loader.Error) console.warn("hyprkwin: Snap Assist failed to load")
+    }
+    Loader {
+        id: layoutsLoader
+        source: "SnapLayouts.qml"
+        onStatusChanged: if (status === Loader.Error) console.warn("hyprkwin: snap layouts failed to load")
+    }
     readonly property var glossary: glossaryLoader.item
     readonly property var osdPopup: osdLoader.item
+    readonly property var assistPopup: assistLoader.item
+    readonly property var layoutsPopup: layoutsLoader.item
+
+    // Plasma centres its pop-ups on the screen and ignores the position asked for, so once a snap
+    // pop-up is on screen the script moves it where it belongs, like any other window.
+    function snapPopupRect(caption) {
+        if (caption === "HyprKWin Snap Assist" && assistPopup && assistPopup.visible) {
+            const z = assistPopup.zone;
+            return Qt.rect(z.x, z.y, z.width, z.height);
+        }
+        if (caption === "HyprKWin Snap Layouts" && layoutsPopup && layoutsPopup.visible) {
+            const o = layoutsPopup.origin, m = layoutsPopup.model;
+            return Qt.rect(o.x, o.y, m.width, m.height);
+        }
+        return null;
+    }
+
+    function placeSnapPopups() {
+        const all = Workspace.windows || [];
+        for (let i = 0; i < all.length; ++i)
+            placeSnapPopup(all[i]);
+    }
+
+    function placeSnapPopup(w) {
+        if (!w || String(w.caption).indexOf("HyprKWin Snap") !== 0)
+            return;
+        const move = function () {
+            const r = root.snapPopupRect(String(w.caption));
+            if (!r || w.deleted)
+                return;
+            const g = w.frameGeometry;
+            if (Math.abs(g.x - r.x) > 1 || Math.abs(g.y - r.y) > 1 || Math.abs(g.width - r.width) > 1 || Math.abs(g.height - r.height) > 1) {
+                w.frameGeometry = r;
+                console.warn("hyprkwin: moved " + w.caption + " from " + g.x + "," + g.y + " to " + r.x + "," + r.y
+                             + " " + r.width + "x" + r.height);
+            }
+        };
+        move();
+        Qt.callLater(move);              // again once KWin has placed it
+        placeTimer.target = w;
+        placeTimer.move = move;
+        placeTimer.restart();
+    }
+
+    // and once more a moment later, in case Plasma re-centres it after the first frame
+    Timer {
+        id: placeTimer
+        property var target: null
+        property var move: null
+        interval: 120
+        onTriggered: if (move) move()
+    }
+
+    // the snap pop-ups report back to snap.js
+    Connections {
+        target: root.assistPopup
+        function onPicked(i) { if (root.core && root.core.snap) root.core.snap.assistPicked(i); }
+        function onDismissed() { if (root.core && root.core.snap) root.core.snap.assistDismissed(); }
+        function onFocusLost() { if (root.core && root.core.snap) root.core.snap.assistFocusLost(); }
+    }
+    Connections {
+        target: root.layoutsPopup
+        function onPicked(li, zi) { if (root.core && root.core.snap) root.core.snap.layoutPicked(li, zi); }
+        function onDismissed() { if (root.core && root.core.snap) root.core.snap.layoutsDismissed(); }
+        function onPlaced(x, y) { if (root.core && root.core.snap) root.core.snap.flyoutPlaced(x, y); }
+    }
 
     function showOsd(text, detail) {
         if (!osdPopup) {
@@ -474,7 +609,10 @@ Item {
 
     Connections {
         target: Workspace
-        function onWindowAdded(w) { if (root.core) root.core.hook(w); }
+        function onWindowAdded(w) {
+            root.placeSnapPopup(w);
+            if (root.core) root.core.hook(w);
+        }
         function onWindowRemoved(w) { if (root.core) root.core.forget(w); }
         function onWindowActivated(w) { if (root.core && w) root.core.onActivated(w); }
         function onScreensChanged() { if (root.core) root.core.retileAll(); }
@@ -492,7 +630,8 @@ Item {
             dwindle: Dwindle.create,
             master: Master.create,
             scrolling: Scrolling.create,
-            monocle: Monocle.create
+            monocle: Monocle.create,
+            snap: Snap.createSnap
         }, readCfg());
         // declarative scripts expose the window list as a property, not windowList()
         const existing = Workspace.windows || [];
