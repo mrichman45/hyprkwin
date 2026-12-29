@@ -47,7 +47,7 @@ rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}"/kwin*/qmlcache 2>/dev/null
 # 4. remove the app, the command and HyprKWin's own files (keep.conf, your protected keys, is kept)
 rm -f "$BIN/hyprkwin" "$DATA/applications/hyprkwin.desktop" "$DATA/applications/hyprkwin-setup.desktop"
 rm -rf "$DATA/hyprkwin"
-rm -f "$CFG/hyprkwin/state.json" "$CFG/hyprkwin/clash-report.txt"
+rm -f "$CFG/hyprkwin/state.json" "$CFG/hyprkwin/clash-report.txt" "$CFG/hyprkwin/desktops.conf"
 rmdir "$CFG/hyprkwin" 2>/dev/null
 rm -rf "$CFG/hyprkwin-backup"
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 >/dev/null 2>&1

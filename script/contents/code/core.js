@@ -21,7 +21,7 @@ function createCore(kwin, creators, cfg) {
     const states = {};          // window id -> state
     const history = [];         // focus history, oldest first
     const specialShown = {};    // output name -> bool
-    const tilingOverride = {};  // desktop id -> bool, set by the toggle key
+    const tilingOverride = {};  // desktop id -> bool, set by the toggle key (Super+T)
     let dragging = false;       // true while handling a mouse drop
     let applying = false;       // true while we move windows ourselves
 
@@ -267,11 +267,34 @@ function createCore(kwin, creators, cfg) {
     }
 
     // Hybrid mode: each desktop is either tiled (Hyprland) or normal KDE
-    function desktopTiled(desk) {
-        if (!desk)
-            return false;
-        if (tilingOverride[desk.id] !== undefined)
-            return tilingOverride[desk.id];
+    // Super+T choices are saved (kwin.saveTilingOverrides, ~/.config/hyprkwin/desktops.conf) and come back after a reboot. They are
+    // kept together with the gaming-desktop setting they were made against: when that setting
+    // changes (the app, `hyprkwin gaming-desktop`, the settings page), the new choice wins and the
+    // saved toggles are dropped.
+    function tilingBase() {
+        return JSON.stringify([cfg.general.tiling_default, cfg.general.tiled_desktops]);
+    }
+    let overrideBase = tilingBase();
+
+    function saveOverrides() {
+        if (kwin.saveTilingOverrides)
+            kwin.saveTilingOverrides({ base: overrideBase, desktops: tilingOverride });
+    }
+
+    (function restoreOverrides() {
+        const saved = kwin.loadTilingOverrides ? kwin.loadTilingOverrides() : null;
+        if (!saved || !saved.desktops)
+            return;
+        if (saved.base !== overrideBase) {
+            log("gaming desktop setting changed since Super+T was last used; starting from the setting");
+            saveOverrides();
+            return;
+        }
+        for (const id in saved.desktops)
+            tilingOverride[id] = !!saved.desktops[id];
+    })();
+
+    function defaultTiled(desk) {
         const mode = cfg.general.tiling_default;
         if (mode === "none")
             return false;
@@ -280,10 +303,23 @@ function createCore(kwin, creators, cfg) {
         return true;
     }
 
+    function desktopTiled(desk) {
+        if (!desk)
+            return false;
+        if (tilingOverride[desk.id] !== undefined)
+            return tilingOverride[desk.id];
+        return defaultTiled(desk);
+    }
+
     function toggleTiling() {
         const desk = kwin.ws.currentDesktop;
         const on = !desktopTiled(desk);
-        tilingOverride[desk.id] = on;
+        // switching back to what the setting says needs no override
+        if (on === defaultTiled(desk))
+            delete tilingOverride[desk.id];
+        else
+            tilingOverride[desk.id] = on;
+        saveOverrides();
         for (const id in states) {
             const s = states[id];
             const w = s.win;
@@ -1052,6 +1088,11 @@ function createCore(kwin, creators, cfg) {
 
     // Rebuild everything with fresh settings (after the settings page is saved)
     function reload() {
+        if (tilingBase() !== overrideBase) {
+            overrideBase = tilingBase();
+            for (const id in tilingOverride) delete tilingOverride[id];
+            saveOverrides();
+        }
         const wins = [];
         for (const id in states) {
             const s = states[id];

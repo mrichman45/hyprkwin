@@ -8,6 +8,7 @@
  */
 import QtQuick
 import QtQml
+import QtCore
 import QtQml.Models
 import org.kde.kwin
 import "../code/dwindle.js" as Dwindle
@@ -133,6 +134,25 @@ Item {
         osd: function (text, detail) { root.showOsd(text, detail); },
         log: function (m) { console.warn(m); },
 
+        // Super+T choices, kept across reboots in ~/.config/hyprkwin/desktops.conf
+        loadTilingOverrides: function () {
+            try {
+                const raw = String(stateFile.value("tilingOverrides", ""));
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) {
+                console.warn("hyprkwin: could not read saved Super+T choices: " + e);
+                return null;
+            }
+        },
+        saveTilingOverrides: function (data) {
+            try {
+                stateFile.setValue("tilingOverrides", JSON.stringify(data));
+                stateFile.sync();
+            } catch (e) {
+                console.warn("hyprkwin: could not save Super+T choices: " + e);
+            }
+        },
+
         // ---- snapping (snap.js) ----
         now: function () { return Date.now(); },
         later: function (f) { laterTimer.queue.push(f); laterTimer.start(); },
@@ -166,6 +186,13 @@ Item {
             hideLayouts: function () { if (root.layoutsPopup) root.layoutsPopup.close(); }
         }
     })
+
+    // HyprKWin's own small state file (KWin scripts can't write their settings in kwinrc)
+    Settings {
+        id: stateFile
+        location: StandardPaths.writableLocation(StandardPaths.GenericConfigLocation) + "/hyprkwin/desktops.conf"
+        category: "General"
+    }
 
     // Runs snap.js's deferred steps after KWin has finished what it was doing (a drop, a tile change).
     Timer {

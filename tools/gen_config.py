@@ -5,7 +5,7 @@ out = sys.argv[1]
 # (tab, key, type, default, label, extra)   type: bool | int | double | combo | string
 SPEC = [
  ("General", "Layout", "combo", 0, "Default layout (general:layout)", ["dwindle", "master", "scrolling", "monocle"]),
- ("General", "TilingDefault", "combo", 2, "Desktops that start tiled (Super+T switches any desktop until you log out)", ["all desktops", "none (normal KDE until toggled)", "only the ones listed below"]),
+ ("General", "TilingDefault", "combo", 2, "Desktops that start tiled (Super+T switches any desktop, remembered after a reboot)", ["all desktops", "none (normal KDE until toggled)", "only the ones listed below"]),
  ("General", "TiledDesktops", "string", "1, 3, 4, 5, 6, 7, 8, 9, 10", "Desktop numbers that tile; the rest start in gaming mode (default: desktop 2 is for gaming)", None),
  ("General", "GapsIn", "int", 5, "Gaps between windows (general:gaps_in)", (0, 200)),
  ("General", "GapsOut", "int", 20, "Gaps to screen edges (general:gaps_out)", (0, 200)),

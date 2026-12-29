@@ -83,7 +83,7 @@ Real fullscreen games are never moved or resized. While one is open, the windows
 | You want a desktop just for gaming | Turn on gaming mode (tiling off) for that desktop | Super+T |
 | Game minimizes when the mouse moves to another monitor | Switch focus back to click-to-focus in System Settings → Window Management → Window Behavior → Focus | none |
 
-**Your gaming desktop** always starts in gaming mode (no tiling), even after a reboot. You pick it during setup (desktop 2 unless you chose another). To change it, open the HyprKWin app → **Choose gaming desktop…**, or run `hyprkwin gaming-desktop 5` in a terminal; the change applies straight away. Super+T turns gaming mode on or off on any desktop until you log out.
+**Your gaming desktop** always starts in gaming mode (no tiling), even after a reboot. You pick it during setup (desktop 2 unless you chose another). To change it, open the HyprKWin app → **Choose gaming desktop…**, or run `hyprkwin gaming-desktop 5` in a terminal; the change applies straight away. Super+T turns gaming mode on or off on any desktop, and that is remembered after a reboot. Choosing a gaming desktop again clears those Super+T choices.
 
 Switching a game to real fullscreen in its own settings also avoids the problem.
 

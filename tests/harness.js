@@ -22,6 +22,10 @@ function makeEnv(opts = {}) {
     // snapping: a fake of KWin's quick tiles (one quick root per screen and desktop)
     clock: 0, now() { return kwin.clock; }, laterQueue: [], later(f) { kwin.laterQueue.push(f); },
     manageTile(tile, w) { return tile.manage(w); },
+    // Super+T choices: a fake of ~/.config/hyprkwin/desktops.conf; pass opts.saved to start "after a reboot"
+    saved: opts.saved === undefined ? null : JSON.stringify(opts.saved),
+    loadTilingOverrides() { return kwin.saved ? JSON.parse(kwin.saved) : null; },
+    saveTilingOverrides(d) { kwin.saved = JSON.stringify(d); },
     quickTile(w, zone) { ws.activeWindow = w; quickRoot(w.output, w.desktops[0]).zones[zone].manage(w); },
     ui: [], snapUI: {
       showAssist(zone, items, screen) { kwin.ui.push({ assist: zone, items: items.map(i => i.win.name) }); },

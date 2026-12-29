@@ -9,7 +9,7 @@
       <default>0</default>
     </entry>
     <entry name="TilingDefault" type="Int">
-      <label>Desktops that start tiled (Super+T switches any desktop until you log out)</label>
+      <label>Desktops that start tiled (Super+T switches any desktop, remembered after a reboot)</label>
       <default>2</default>
     </entry>
     <entry name="TiledDesktops" type="String">
