@@ -66,7 +66,8 @@ Everything else stays KDE: the panel, the launcher, System Settings, and titleba
 **Gaming desktop:** Setup asks which desktop is for games (desktop 2 unless you pick another, or none).
 That desktop always starts as normal KDE with no tiling, even after a reboot; every other desktop tiles.
 To change it later, use **Choose gaming desktop…** in the HyprKWin app, or `hyprkwin gaming-desktop N` (`none` to tile everything).
-Changes apply straight away. **Super+T** switches any desktop until you log out.
+Changes apply straight away. **Super+T** switches any desktop, and HyprKWin remembers that after a reboot.
+Choosing a gaming desktop again clears those Super+T choices, so every desktop follows the new choice.
 
 Unticking HyprKWin in System Settings → KWin Scripts stops only the tiling. Use the switch to turn everything off.
 

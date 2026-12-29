@@ -272,7 +272,7 @@ def choose_gaming_desktop(gui):
             items += [str(i), label, "on" if current == i else "off"]
         r = subprocess.run(["kdialog", "--title", "HyprKWin: gaming desktop", "--radiolist",
                             "Which desktop is your gaming desktop?\n\nIt always starts without tiling, so games keep "
-                            "their own size.\nSuper+T still switches any desktop until you log out.", *items],
+                            "their own size.\nSuper+T still switches any desktop (remembered after a reboot);\npicking here clears those Super+T choices.", *items],
                            capture_output=True, text=True)
         if r.returncode != 0 or not r.stdout.strip():
             return False
